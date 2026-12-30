@@ -1,0 +1,407 @@
+{
+  "info": {
+    "name": "MicroBounty API",
+    "description": "Ready-to-import Postman collection for testing the MicroBounty sandboxed code evaluation API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "submissionId",
+      "value": ""
+    },
+    {
+      "key": "deliveryId",
+      "value": "gh-delivery-001"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Status is OK', () => pm.expect(pm.response.json().status).to.eql('OK'));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "2. Submit Passing JS Code",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "const json = pm.response.json();",
+              "pm.test('Returns submissionId', () => pm.expect(json.submissionId).to.be.a('string'));",
+              "pm.collectionVariables.set('submissionId', json.submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"function add(a, b) { return a + b; }\",\n  \"testScript\": \"const assert = require('assert'); assert.strictEqual(add(2, 3), 5); console.log('PASS_OK');\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "3. Get Submission Result",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Has valid status', () => pm.expect(['PENDING','RUNNING','COMPLETED','FAILED','SYSTEM_ERROR']).to.include(json.status));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/submissions/{{submissionId}}"
+      }
+    },
+    {
+      "name": "4. Submit Failing JS Code",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('submissionId', pm.response.json().submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"function add(a, b) { return a - b; }\",\n  \"testScript\": \"const assert = require('assert'); assert.strictEqual(add(2, 3), 5);\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "5. Submit Infinite Loop (5s Timeout)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('submissionId', pm.response.json().submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"console.log('STARTED'); while (true) {}\",\n  \"testScript\": \"// timeout test\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "6. Unsupported Language (Expect 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"python\",\n  \"code\": \"print(1)\",\n  \"testScript\": \"pass\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "7. Invalid Submission ID (Expect 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/submissions/not-an-id"
+      }
+    },
+    {
+      "name": "8. GitHub Webhook (Send Twice for Idempotency)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-github-event",
+            "value": "pull_request"
+          },
+          {
+            "key": "x-github-delivery",
+            "value": "{{deliveryId}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"opened\"\n}"
+        },
+        "url": "{{baseUrl}}/api/webhooks/github"
+      }
+    },
+    {
+      "name": "9. Stress: Hard Algo (LRU + N-Queens 11 + Dijkstra 300)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('submissionId', pm.response.json().submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"class LRUCache { constructor(cap) { this.cap = cap; this.map = new Map(); } get(k) { if (!this.map.has(k)) return -1; const v = this.map.get(k); this.map.delete(k); this.map.set(k, v); return v; } put(k, v) { if (this.map.has(k)) this.map.delete(k); else if (this.map.size >= this.cap) this.map.delete(this.map.keys().next().value); this.map.set(k, v); } } function nQueens(n) { let count = 0; function dfs(row, cols, d1, d2) { if (row === n) { count++; return; } let avail = ((1 << n) - 1) & ~(cols | d1 | d2); while (avail) { const bit = avail & -avail; avail -= bit; dfs(row + 1, cols | bit, (d1 | bit) << 1, (d2 | bit) >> 1); } } dfs(0, 0, 0, 0); return count; } function dijkstra(n, adj, start) { const dist = new Array(n).fill(Infinity); const used = new Array(n).fill(false); dist[start] = 0; for (let i = 0; i < n; i++) { let u = -1; for (let j = 0; j < n; j++) if (!used[j] && (u === -1 || dist[j] < dist[u])) u = j; if (u === -1 || dist[u] === Infinity) break; used[u] = true; for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) dist[v] = dist[u] + w; } return dist; }\",\n  \"testScript\": \"const assert = require('assert'); const lru = new LRUCache(2); lru.put(1, 10); lru.put(2, 20); assert.strictEqual(lru.get(1), 10); lru.put(3, 30); assert.strictEqual(lru.get(2), -1); const q11 = nQueens(11); assert.strictEqual(q11, 2680); const N = 300; const adj = Array.from({ length: N }, () => []); for (let i = 0; i < N; i++) { for (let j = i + 1; j < Math.min(N, i + 8); j++) { const w = ((i * 31 + j * 17) % 50) + 1; adj[i].push([j, w]); adj[j].push([i, w]); } } const dist = dijkstra(N, adj, 0); console.log(JSON.stringify({ lru: 'OK', nQueens11: q11, shortestPathTo299: dist[N - 1] }));\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "10. Stress: Memory OOM (220 MB vs 128 MB Cap)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('submissionId', pm.response.json().submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"const chunks = []; for (let i = 0; i < 22; i++) { chunks.push(Buffer.alloc(10 * 1024 * 1024, 1)); } console.log('ALLOCATED_220MB');\",\n  \"testScript\": \"console.log('DONE');\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "11. Stress: Log Flood (100 KB vs 5 KB Cap)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('submissionId', pm.response.json().submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"for (let i = 0; i < 2000; i++) console.log('LINE_' + String(i).padStart(4, '0') + '_' + 'X'.repeat(40));\",\n  \"testScript\": \"// log flood\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "12. Security: Network Isolation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('submissionId', pm.response.json().submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"const http = require('http'); const req = http.get('http://1.1.1.1', { timeout: 2000 }, () => { console.log('LEAKED'); process.exit(1); }); req.on('error', (e) => { console.log('NETWORK_BLOCKED:' + e.code); process.exit(0); });\",\n  \"testScript\": \"// network check\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "13. Security: Read-Only RootFS + /tmp",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('submissionId', pm.response.json().submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"const fs = require('fs'); let rootBlocked = false; try { fs.writeFileSync('/evil.txt', 'x'); } catch (e) { rootBlocked = e.code === 'EROFS'; } fs.writeFileSync('/tmp/ok.txt', 'ok'); console.log(JSON.stringify({ rootBlocked, tmpOk: fs.readFileSync('/tmp/ok.txt', 'utf8') === 'ok' })); if (!rootBlocked) process.exit(1);\",\n  \"testScript\": \"// fs check\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    },
+    {
+      "name": "14. Security: Fork Bomb (PidsLimit 64)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('submissionId', pm.response.json().submissionId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"const { spawn } = require('child_process'); let spawned = 0, failed = 0; for (let i = 0; i < 100; i++) { try { const p = spawn('node', ['-e', 'setTimeout(()=>{}, 1500)']); p.on('error', () => failed++); spawned++; } catch { failed++; } } setTimeout(() => { console.log(JSON.stringify({ attempted: 100, spawned, failed })); process.exit(0); }, 1000);\",\n  \"testScript\": \"// pid limit check\"\n}"
+        },
+        "url": "{{baseUrl}}/api/submissions"
+      }
+    }
+  ]
+}

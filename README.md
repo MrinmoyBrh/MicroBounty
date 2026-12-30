@@ -42,6 +42,11 @@ An asynchronous, distributed code evaluation backend designed to ingest code sub
   - Hard timeouts (5s) to eliminate execution starvation caused by infinite loops.
 - **Webhook Idempotency:** Implemented Redis key-locking on `x-github-delivery` tokens with a 10-minute TTL to eliminate duplicate test runs from redundant webhook events.
 - **Edge Protection:** Sliding-window rate limiting via Redis atomic commands (`ZADD`, `ZREMRANGEBYSCORE`) preventing endpoint abuse.
+- **API Endpoints:**
+  - `GET /health` — Health check
+  - `POST /api/submissions` — Enqueue JavaScript code + test script (rate limited)
+  - `GET /api/submissions/:id` — Poll submission status and logs
+  - `POST /api/webhooks/github` — Idempotent GitHub webhook receiver (`x-github-delivery`)
 - **Optimized Multi-Stage Dockerfile:** Produces a minimal production footprint (<120MB) running as a non-root system user (`appuser`).
 
 ---
@@ -70,7 +75,7 @@ An asynchronous, distributed code evaluation backend designed to ingest code sub
 1. **Clone the repository:**
 
    ```bash
-   git clone [https://github.com/](https://github.com/)<your-username>/microbounty-backend.git
+   git clone https://github.com/<your-username>/microbounty-backend.git
    cd microbounty-backend
    ```
 
@@ -88,7 +93,6 @@ An asynchronous, distributed code evaluation backend designed to ingest code sub
    NODE_ENV=development
    MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/microbounty
    REDIS_URL=redis://127.0.0.1:6379
-   JWT_SECRET=your_super_secret_key
    ```
 
 4. **Run locally:**

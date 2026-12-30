@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   nginx:
     image: nginx:alpine
@@ -10,22 +8,37 @@ services:
     depends_on:
       - api1
       - api2
+    restart: always
 
   api1:
-    build:
+    build: .
     environment:
       - PORT=5000
+      - NODE_ENV=production
+      - MONGO_URI=${MONGO_URI}
+      - REDIS_URL=${REDIS_URL}
+    restart: always
+
+  api2:
+    build: .
+    environment:
+      - PORT=5000
+      - NODE_ENV=production
       - MONGO_URI=${MONGO_URI}
       - REDIS_URL=${REDIS_URL}
     restart: always
 
   worker:
-    build:
+    build: .
     command: ["node", "src/workers/submissionWorker.js"]
     volumes:
-      #mount Docker socker so worker can spawn ephemeral sandboxes
+      # Mount Docker socket so worker can spawn ephemeral sandboxes
       - /var/run/docker.sock:/var/run/docker.sock
+    # Set DOCKER_GID in your environment to match the host docker group if needed for non-root access
+    group_add:
+      - "${DOCKER_GID:-999}"
     environment:
+      - NODE_ENV=production
       - MONGO_URI=${MONGO_URI}
-      -REDIS_URL=${REDIS_URL}
+      - REDIS_URL=${REDIS_URL}
     restart: always

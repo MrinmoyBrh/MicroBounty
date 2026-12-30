@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MicroBounty — Sandboxed Code Runner</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">MB</div>
+      <div class="brand-copy">
+        <h1 class="page-title">MicroBounty</h1>
+        <p class="subtitle">Isolated Docker code evaluation sandbox</p>
+      </div>
+    </div>
+
+    <div class="topbar-meta">
+      <button
+        id="historyToggleBtn"
+        type="button"
+        class="history-toggle"
+        aria-expanded="false"
+        aria-controls="historyDropdown"
+        aria-haspopup="true"
+      >
+        <span>Recent Submissions</span>
+        <svg class="history-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.5 4.5 6 8l3.5-3.5" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="workspace">
+      <div class="editors-stage">
+        <div class="editor-shapes" aria-hidden="true">
+          <span class="editor-shape shape-orange-left"></span>
+          <span class="editor-shape shape-slate-mid"></span>
+          <span class="editor-shape shape-orange-right"></span>
+        </div>
+
+        <div class="editors">
+          <div class="panel editor-card">
+            <div class="panel-header">
+              <span class="panel-title">Submission Code</span>
+              <span class="editor-tag">solution.js</span>
+            </div>
+            <textarea id="codeInput" spellcheck="false" aria-label="Submission Code" placeholder="// Write JavaScript code to evaluate"></textarea>
+          </div>
+
+          <div class="panel editor-card">
+            <div class="panel-header">
+              <span class="panel-title">Test Script</span>
+              <span class="editor-tag">test.js</span>
+            </div>
+            <textarea id="testInput" spellcheck="false" aria-label="Test Script" placeholder="// Assertions run right after solution code"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <div class="action-left">
+          <label for="languageSelect" class="sr-only">Language</label>
+          <select id="languageSelect" class="lang-select">
+            <option value="javascript">JavaScript (Node 20)</option>
+          </select>
+          <span class="hint">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run</span>
+        </div>
+
+        <div class="action-right">
+          <button id="clearBtn" type="button" class="btn btn-clear">Clear</button>
+          <button id="runBtn" type="button" class="btn btn-run" aria-live="polite">
+            <canvas id="runPixelCanvas" class="btn-pixel-canvas" aria-hidden="true"></canvas>
+            <span id="runBtnText" class="btn-label">Run in Sandbox</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="alertBanner" class="alert-banner hidden" role="alert"></div>
+
+      <div class="result-stage">
+        <div class="result-shapes" aria-hidden="true">
+          <span class="result-shape result-shape-orange-left"></span>
+          <span class="result-shape result-shape-orange-right"></span>
+        </div>
+
+        <div id="resultPanel" class="panel result-panel">
+          <div class="panel-header result-header">
+            <div class="result-title-group">
+              <span class="panel-title">Execution Output</span>
+              <span id="statusBadge" class="status-badge idle">Idle</span>
+            </div>
+            <div class="result-stats">
+              <span id="execTime" class="stat-item">—</span>
+              <span id="logSize" class="stat-item">—</span>
+              <button id="copyIdBtn" type="button" class="stat-id hidden" title="Click to copy submission ID"></button>
+            </div>
+          </div>
+          <pre id="outputLogs" class="output-logs empty">Run a submission or select a previous run from the sidebar to inspect output logs.</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="historyDropdown" class="history-dropdown hidden" aria-label="Recent Submissions">
+    <div class="panel-header history-header">
+      <span class="panel-title">Recent Submissions</span>
+      <button id="refreshHistoryBtn" type="button" class="icon-btn" title="Refresh history" aria-label="Refresh history">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M13.5 8A5.5 5.5 0 1 1 12 4.2" />
+          <path d="M12.5 1.8v2.8H9.7" />
+        </svg>
+      </button>
+    </div>
+    <div id="historyList" class="history-list">
+      <div class="history-empty">Loading submissions…</div>
+    </div>
+  </aside>
+
+  <script src="/app.js"></script>
+</body>
+</html>

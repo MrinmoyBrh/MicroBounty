@@ -1,46 +1,31 @@
-const { Queue, Worker, QueueEvents } = require('bullmq');
+const { Queue } = require('bullmq');
 const IORedis = require('ioredis');
-const { executeSandbox } = require('../services/sandboxService');
-const Submission = require('../models/Submission');
 
-const connection = new IORedis(process.env.REDIS_URL, {
+const connection = new IORedis(process.env.REDIS_URL || 'redis://127.0.0.1:6379', {
   maxRetriesPerRequest: null,
   enableReadyCheck: false
 });
 
-const submissionQueue = new Queue('submission-queue', { connection });
-
-// Worker running asynchronously with controlled concurrency (e.g. max 5 jobs per worker)
-const submissionWorker = new Worker('submission-queue', async (job) => {
-  const { submissionId, code, language, testScript } = job.data;
-  
-  await Submission.findByIdAndUpdate(submissionId, { status: 'RUNNING' });
-
-  try {
-    const result = await executeSandbox({ code, language, testScript });
-    
-    await Submission.findByIdAndUpdate(submissionId, {
-      status: result.passed ? 'COMPLETED' : 'FAILED',
-      executionTimeMs: result.executionTime,
-      outputLogs: result.logs,
-      memoryUsedMb: result.memory
-    });
-
-    return result;
-  } catch (error) {
-    await Submission.findByIdAndUpdate(submissionId, {
-      status: 'SYSTEM_ERROR',
-      outputLogs: error.message
-    });
-    throw error;
-  }
-}, { 
-  connection,
-  concurrency: 5 // Prevents CPU exhaustion on a single worker node
+connection.on('error', (err) => {
+  console.error(`[Queue Redis Error] ${err.message}`);
 });
 
-submissionWorker.on('failed', (job, err) => {
-  console.error(`[Job ${job.id}] Failed: ${err.message}`);
+const submissionQueue = new Queue('submission-queue', {
+  connection,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: {
+      type: 'exponential',
+      delay: 2000
+    },
+    removeOnComplete: {
+      age: 3600,
+      count: 1000
+    },
+    removeOnFail: {
+      age: 86400 * 7
+    }
+  }
 });
 
 module.exports = { submissionQueue, connection };

@@ -1,6 +1,4 @@
-﻿version: '3.8'
-
-services:
+﻿services:
   redis:
     image: redis:7-alpine
     container_name: microbounty-redis
